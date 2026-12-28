@@ -1,0 +1,54 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const canvas=document.querySelector('#view');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91b9d1);scene.fog=new THREE.Fog(0x91b9d1,48,125);
+const camera=new THREE.PerspectiveCamera(54,innerWidth/innerHeight,.1,220);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x51402f,2));
+const sun=new THREE.DirectionalLight(0xffe2b2,3.0);sun.position.set(-25,45,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const ground= new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat(0x64745b));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(17,150),mat(0x343a42));road.rotation.x=-Math.PI/2;road.position.y=-.08;road.receiveShadow=true;scene.add(road);
+for(let z=-68;z<75;z+=9){const line=new THREE.Mesh(new THREE.BoxGeometry(.18,.025,4),mat(0xe5d6a5));line.position.set(0,.01,z);scene.add(line)}
+for(const x of [-8.9,8.9]){const curb=new THREE.Mesh(new THREE.BoxGeometry(.5,.3,150),mat(0xb9b3a5));curb.position.set(x,.05,0);scene.add(curb)}
+const buildings=[];
+const facade=[0x9a7461,0xb0a18a,0x687d89,0xc0ad91,0x8c7774,0x777d78];
+function building(x,z,w,d,h,color){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color,.92));body.position.y=h/2;body.castShadow=true;body.receiveShadow=true;g.add(body);
+const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.18,.28,d+.18),mat(0x343b43));roof.position.y=h+.1;g.add(roof);
+const frontZ=-d/2-.012;for(let y=2;y<h-1;y+=2.45)for(let xx=-w/2+1;xx<w/2-.4;xx+=1.9){const win=new THREE.Mesh(new THREE.BoxGeometry(.92,1.25,.06),mat(0x345665,.28,.18));win.position.set(xx,y,frontZ);g.add(win);const frame=new THREE.Mesh(new THREE.BoxGeometry(1.02,1.35,.08),mat(0x51483e));frame.position.set(xx,y,frontZ-.025);g.add(frame)}
+const hit={group:g,health:1000,max:h};buildings.push(hit);return hit}
+for(let side of [-1,1])for(let row=0;row<7;row++){let h=12+((row*7+(side>0?3:0))%5)*3.2;building(side*(15+(row%2)*2),-48+row*16,9+(row%3),11+(row%2)*2,h,facade[(row+(side>0?2:0))%facade.length])}
+const treeMat=mat(0x315c36),trunkMat=mat(0x60432d);
+for(let z=-58;z<65;z+=12)for(let x of [-10.2,10.2]){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.32,2.4,8),trunkMat);trunk.position.set(x,1.1,z);trunk.castShadow=true;scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.6,10,8),treeMat);crown.position.set(x,3,z);crown.castShadow=true;scene.add(crown)}
+const cars=[];for(let i=0;i<9;i++){let x=i%2?4.7:-4.7,z=-43+i*10;const group=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(2.1,.85,4),mat([0x9b2824,0x2d5f8c,0xb6b8b2][i%3],.38,.25));body.position.y=.7;group.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.72,1.9),mat(0x536d78,.25,.3));cabin.position.set(0,1.35,-.2);group.add(cabin);group.position.set(x,0,z);group.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(group);cars.push({group,hp:180})}
+// Stylized original purple furry beast built from rounded forms; independent original design.
+const monster=new THREE.Group();scene.add(monster);monster.position.set(0,0,-12);
+const purple=mat(0x63349a,.92),deep=mat(0x2d1b40),muzzle=mat(0x9b82a9),eye=mat(0xffe6bd,.25);
+function blob(parent,geo,material,pos,scale){const o=new THREE.Mesh(geo,material);o.position.set(...pos);o.scale.set(...scale);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+blob(monster,new THREE.CapsuleGeometry(.78,.9,6,12),purple,[0,1.65,0],[1,1.15,.72]);
+blob(monster,new THREE.SphereGeometry(.72,16,12),purple,[0,3.15,.18],[1,1,.9]);
+blob(monster,new THREE.SphereGeometry(.42,12,10),muzzle,[0,2.92,.88],[1.2,.62,.65]);
+blob(monster,new THREE.SphereGeometry(.18,12,8),deep,[0,3.03,1.39],[1.2,.7,.5]);
+for(let s of [-1,1]){blob(monster,new THREE.SphereGeometry(.12,12,8),eye,[s*.28,3.34,.83],[1,1,.7]);blob(monster,new THREE.CapsuleGeometry(.17,.6,4,8),deep,[s*.62,3.72,.1],[1,1,.7]);blob(monster,new THREE.CapsuleGeometry(.24,.9,5,9),purple,[s*.95,1.8,.05],[1,1,.85]);blob(monster,new THREE.CapsuleGeometry(.29,.72,5,9),purple,[s*.43,.58,0],[1,1,.9]);blob(monster,new THREE.SphereGeometry(.3,10,8),deep,[s*.45,.18,.28],[1.3,.55,1.6])}
+for(let i=0;i<8;i++){const tuft=blob(monster,new THREE.ConeGeometry(.22,.68,7),purple,[(i-3.5)*.16,3.92+Math.random()*.18,-.08],[1,1,1]);tuft.rotation.z=(i-3.5)*-.16}
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let joy={x:0,y:0},score=0,cash=0,time=220,attack=0;
+const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');let active=false,origin={x:0,y:0};
+function joyStart(e){active=true;const r=stick.getBoundingClientRect();origin={x:r.left+r.width/2,y:r.top+r.height/2};joyMove(e)}
+function joyMove(e){if(!active)return;const p=e.touches?e.touches[0]:e;let dx=p.clientX-origin.x,dy=p.clientY-origin.y,len=Math.hypot(dx,dy),max=34;if(len>max){dx=dx/len*max;dy=dy/len*max}joy.x=dx/max;joy.y=-dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+function joyEnd(){active=false;joy={x:0,y:0};nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);joyStart(e)});stick.addEventListener('pointermove',joyMove);stick.addEventListener('pointerup',joyEnd);stick.addEventListener('pointercancel',joyEnd);
+function smash(){if(attack>0)return;attack=.5;let p=monster.position;for(const b of buildings){if(b.health<=0)continue;const q=b.group.position;if(Math.hypot(p.x-q.x,p.z-q.z)<8){b.health-=440;if(b.health<=0){score+=Math.round(1000+b.max*60);cash+=Math.round(100+b.max*8);for(let n=0;n<16;n++){const bit=new THREE.Mesh(new THREE.BoxGeometry(.55,.55,.55),b.group.children[0].material.clone());bit.position.set(q.x+(Math.random()-.5)*b.group.children[0].geometry.parameters.width,q.y+Math.random()*b.max,q.z+(Math.random()-.5)*8);scene.add(bit);const v=new THREE.Vector3((Math.random()-.5)*12,Math.random()*10,(Math.random()-.5)*12);let life=2.8;const tick=()=>{if(life<=0){scene.remove(bit);return}life-=.04;bit.position.addScaledVector(v,.04);v.y-=.35;requestAnimationFrame(tick)};tick()}scene.remove(b.group);b.health=0}else{score+=110}}}
+for(const c of cars){if(c.hp>0&&monster.position.distanceTo(c.group.position)<5){c.hp=0;score+=180;cash+=25;scene.remove(c.group)}}
+document.querySelector('#score').textContent=String(score).padStart(7,'0');document.querySelector('#cash').textContent='$'+cash.toLocaleString()}
+document.querySelector('#smash').addEventListener('pointerdown',e=>{e.preventDefault();smash()});
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;time=Math.max(0,time-dt);attack=Math.max(0,attack-dt);
+let x=joy.x+(keys.a||keys.arrowleft?-1:0)+(keys.d||keys.arrowright?1:0),z=joy.y+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}monster.position.x=THREE.MathUtils.clamp(monster.position.x+x*dt*9,-6,6);monster.position.z=THREE.MathUtils.clamp(monster.position.z-z*dt*9,-62,65);monster.position.y=Math.abs(Math.sin(now*.008))*.07;
+if(len>.08)monster.rotation.y=Math.atan2(x,-z);monster.scale.y=1+Math.sin(now*.012)*.018;
+const target=new THREE.Vector3(monster.position.x,monster.position.y+2.1,monster.position.z);const camPos=new THREE.Vector3(monster.position.x,9,monster.position.z-15);camera.position.lerp(camPos,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y,target.z+5);
+document.querySelector('#time').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.floor(time%60)).padStart(2,'0');document.querySelector('#height').textContent=Math.round(12+monster.position.y*5)+' FT';renderer.render(scene,camera)}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
