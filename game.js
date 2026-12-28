@@ -176,6 +176,9 @@ let score = 0;
 let cash = 300;
 let time = 220;
 let attack = 0;
+let stompCooldown = 0;
+let stompRemaining = 0;
+let stompTick = 0;
 let jumpVelocity = 0;
 let onGround = true;
 let walkPhase = 0;
@@ -285,7 +288,7 @@ function smash() {
     if (b.health <= 0) continue;
     const q = b.group.position;
     if (Math.hypot(p.x - q.x, p.z - q.z) < 13) {
-      const damage = gear.gloves ? 900 : gear.boots ? 650 : 440;
+      const damage = gear.gloves ? 900 : 440;
       b.health = Math.max(0, b.health - damage);
       b.damage++;
       b.cracks.slice(0, Math.min(b.damage, 3)).forEach(line => { line.visible = true; });
@@ -303,7 +306,7 @@ function smash() {
   }
   for (const car of cars) {
     if (!car.destroyed && monster.position.distanceTo(car.group.position) < 5.5) {
-      car.hp = Math.max(0, car.hp - (gear.boots ? 180 : 90));
+      car.hp = Math.max(0, car.hp - 90);
       if (car.hp === 0) {
         car.destroyed = true;
         award(250);
@@ -313,6 +316,60 @@ function smash() {
       } else {
         award(60);
       }
+    }
+  }
+  updateStats();
+}
+function stomp() {
+  if (stompCooldown > 0 || !onGround || attack > 0) return;
+  stompCooldown = gear.boots ? 0.8 : 2.8;
+  stompRemaining = gear.boots ? 0.12 : 2.4;
+  stompTick = 0;
+  monster.scale.y = 0.78;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.85, 32), new THREE.MeshBasicMaterial({ color: gear.boots ? 0x8be9ff : 0xe7c27a, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(monster.position.x, 0.04, monster.position.z);
+  scene.add(ring);
+  let ringLife = 0.45;
+  const expand = () => {
+    ringLife -= 0.035;
+    ring.scale.multiplyScalar(1.16);
+    ring.material.opacity = Math.max(0, ringLife / 0.45);
+    if (ringLife <= 0) { scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); }
+    else requestAnimationFrame(expand);
+  };
+  expand();
+}
+function applyStompDamage() {
+  const instant = gear.boots;
+  for (const b of buildings) {
+    if (b.health <= 0) continue;
+    const q = b.group.position;
+    if (Math.hypot(monster.position.x - q.x, monster.position.z - q.z) < 8.5) {
+      const damage = instant ? 1200 : 210;
+      b.health = Math.max(0, b.health - damage);
+      b.damage++;
+      b.cracks.slice(0, Math.min(b.damage, 3)).forEach(line => { line.visible = true; });
+      b.body.material.color.lerp(new THREE.Color(0x453b43), 0.18);
+      if (b.health <= 0) {
+        award(Math.round(1000 + b.max * 60));
+        cash += Math.round(100 + b.max * 8);
+        b.falling = true;
+        fallingBuildings.push({ item: b, age: 0 });
+        burst(new THREE.Vector3(q.x, b.max / 2, q.z), 24, 0xb7a18d);
+      } else award(75);
+    }
+  }
+  for (const car of cars) {
+    if (!car.destroyed && monster.position.distanceTo(car.group.position) < 5.5) {
+      car.hp = Math.max(0, car.hp - (instant ? 999 : 45));
+      if (car.hp === 0) {
+        car.destroyed = true;
+        award(250);
+        cash += 25;
+        burst(car.group.position.clone().add(new THREE.Vector3(0, 1, 0)), 14, 0x777777);
+        scene.remove(car.group);
+      } else award(35);
     }
   }
   updateStats();
@@ -344,13 +401,14 @@ function buyGear(id) {
   syncGear();
   document.querySelector('#shop-message').textContent = id === 'gloves'
     ? 'BOXING GLOVES EQUIPPED! BUILDING DAMAGE INCREASED.'
-    : 'RUBBER BOOTS EQUIPPED! STOMP DAMAGE INCREASED.';
+    : 'RUBBER BOOTS EQUIPPED! ONE STOMP CAN CRUSH NEARBY OBJECTS.';
   updateStats();
   refreshShop();
 }
 
 document.querySelector('#jump').addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
 document.querySelector('#smash').addEventListener('pointerdown', e => { e.preventDefault(); smash(); });
+document.querySelector('#stomp').addEventListener('pointerdown', e => { e.preventDefault(); stomp(); });
 addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); jump(); } });
 document.querySelector('#shop-open').addEventListener('click', () => {
   document.querySelector('#shop').classList.add('visible');
@@ -418,6 +476,15 @@ function animate(now) {
       : (length > 0.08 ? Math.sin(walkPhase + a.side * Math.PI) * 0.42 : Math.sin(now * 0.004 + a.side) * 0.09);
   }
   attack = Math.max(0, attack - dt);
+  stompCooldown = Math.max(0, stompCooldown - dt);
+  if (stompRemaining > 0) {
+    stompRemaining = Math.max(0, stompRemaining - dt);
+    stompTick -= dt;
+    if (stompTick <= 0) {
+      applyStompDamage();
+      stompTick = gear.boots ? 0.12 : 0.48;
+    }
+  }
 
   const target = new THREE.Vector3(monster.position.x, monster.position.y + 2.1, monster.position.z);
   const camPos = new THREE.Vector3(monster.position.x, 9, monster.position.z - 15);
