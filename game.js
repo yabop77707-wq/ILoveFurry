@@ -34,7 +34,7 @@ blob(monster,new THREE.SphereGeometry(.18,12,8),deep,[0,3.03,1.39],[1.2,.7,.5]);
 const arms=[];for(let s of [-1,1]){blob(monster,new THREE.SphereGeometry(.12,12,8),eye,[s*.28,3.34,.83],[1,1,.7]);blob(monster,new THREE.CapsuleGeometry(.17,.6,4,8),deep,[s*.62,3.72,.1],[1,1,.7]);const arm=new THREE.Group();arm.position.set(s*.78,2.2,.12);monster.add(arm);blob(arm,new THREE.CapsuleGeometry(.24,.9,5,9),purple,[s*.18,-.25,.05],[1,1,.85]);blob(arm,new THREE.SphereGeometry(.25,10,8),muzzle,[s*.18,-.82,.15],[1.15,.85,1]);arms.push({arm,side:s});blob(monster,new THREE.CapsuleGeometry(.29,.72,5,9),purple,[s*.43,.58,0],[1,1,.9]);blob(monster,new THREE.SphereGeometry(.3,10,8),deep,[s*.45,.18,.28],[1.3,.55,1.6])}
 for(let i=0;i<8;i++){const tuft=blob(monster,new THREE.ConeGeometry(.22,.68,7),purple,[(i-3.5)*.16,3.92+Math.random()*.18,-.08],[1,1,1]);tuft.rotation.z=(i-3.5)*-.16}
 const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-let joy={x:0,y:0},score=0,cash=0,time=220,attack=0,attackPower=0;
+let joy={x:0,y:0},score=0,cash=0,time=220,attack=0,attackPower=0,jumpVelocity=0,onGround=true,walkPhase=0;
 const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');let active=false,origin={x:0,y:0};
 function joyStart(e){active=true;const r=stick.getBoundingClientRect();origin={x:r.left+r.width/2,y:r.top+r.height/2};joyMove(e)}
 function joyMove(e){if(!active)return;const p=e.touches?e.touches[0]:e;let dx=p.clientX-origin.x,dy=p.clientY-origin.y,len=Math.hypot(dx,dy),max=34;if(len>max){dx=dx/len*max;dy=dy/len*max}joy.x=dx/max;joy.y=-dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
@@ -44,9 +44,14 @@ function smash(){if(attack>0)return;attack=.72;attackPower=1;let p=monster.posit
 for(const c of cars){if(c.hp>0&&monster.position.distanceTo(c.group.position)<5){c.hp=0;score+=180;cash+=25;scene.remove(c.group)}}
 document.querySelector('#score').textContent=String(score).padStart(7,'0');document.querySelector('#cash').textContent='$'+cash.toLocaleString()}
 document.querySelector('#smash').addEventListener('pointerdown',e=>{e.preventDefault();smash()});
+function jump(){if(!onGround)return;jumpVelocity=10.5;onGround=false;monster.userData.airborne=true}
+document.querySelector('#jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();jump()}});
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;time=Math.max(0,time-dt);attack=Math.max(0,attack-dt);attackPower=Math.max(0,attackPower-dt*2.2);
-let x=joy.x+(keys.a||keys.arrowleft?-1:0)+(keys.d||keys.arrowright?1:0),z=joy.y+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}monster.position.x=THREE.MathUtils.clamp(monster.position.x+x*dt*9,-12,12);monster.position.z=THREE.MathUtils.clamp(monster.position.z-z*dt*9,-62,65);monster.position.y=Math.abs(Math.sin(now*.008))*.07;
-if(len>.08)monster.rotation.y=Math.atan2(x,-z);monster.scale.y=1+Math.sin(now*.012)*.018;for(const a of arms){a.arm.rotation.x=attack>0?-Math.sin((.72-attack)/.72*Math.PI)*1.25:Math.sin(now*.004+a.side)*.09;a.arm.rotation.z=attack>0?a.side*-.45:0}
+let x=joy.x+(keys.a||keys.arrowleft?-1:0)+(keys.d||keys.arrowright?1:0),z=joy.y+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0);const len=Math.hypot(x,z);if(len>1){x/=len;z/=len}monster.position.x=THREE.MathUtils.clamp(monster.position.x+x*dt*9,-12,12);monster.position.z=THREE.MathUtils.clamp(monster.position.z-z*dt*9,-62,65);
+if(!onGround){jumpVelocity-=24*dt;monster.position.y=Math.max(0,monster.position.y+jumpVelocity*dt);if(monster.position.y===0){onGround=true;jumpVelocity=0;monster.userData.airborne=false}}else{monster.position.y=0}
+if(len>.08){monster.rotation.y=Math.atan2(x,-z);walkPhase+=dt*10*len}else{walkPhase+=dt*1.5}
+const stride=len>.08?Math.sin(walkPhase)*.12:Math.sin(now*.003)*.025;monster.scale.y=(1+Math.sin(now*.012)*.012)+(onGround?Math.abs(stride)*.35:0);monster.rotation.z=onGround?Math.sin(walkPhase*2)*len*.035:0;for(const a of arms){a.arm.rotation.x=attack>0?-Math.sin((.72-attack)/.72*Math.PI)*1.25:(len>.08?Math.sin(walkPhase+a.side*Math.PI)*.42:Math.sin(now*.004+a.side)*.09);a.arm.rotation.z=attack>0?a.side*-.45:(onGround?0:a.side*-.18)}
 const target=new THREE.Vector3(monster.position.x,monster.position.y+2.1,monster.position.z);const camPos=new THREE.Vector3(monster.position.x,9,monster.position.z-15);camera.position.lerp(camPos,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y,target.z+5);
 document.querySelector('#time').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.floor(time%60)).padStart(2,'0');document.querySelector('#height').textContent=Math.round(12+monster.position.y*5)+' FT';if(attack>0){camera.position.x+=(Math.random()-.5)*attackPower*.22;camera.position.y+=(Math.random()-.5)*attackPower*.16}renderer.render(scene,camera)}
 requestAnimationFrame(animate);
