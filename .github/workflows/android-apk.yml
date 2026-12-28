@@ -25,6 +25,9 @@ jobs:
           mkdir -p www
           cp index.html style.css game.js manifest.json sw.js www/
           npm init -y
+          npm install --save-exact three@0.160.0
+          mkdir -p www/vendor
+          cp node_modules/three/build/three.module.js www/vendor/three.module.js
           npm install --save-exact @capacitor/core@7 @capacitor/android@7
           npm install --save-dev @capacitor/cli@7
           npx cap init "ILoveFurry City Rampage" com.yabop77707.ilovefurry --web-dir www
